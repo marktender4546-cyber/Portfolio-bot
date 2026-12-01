@@ -1,0 +1,39 @@
+services:
+  - type: web
+    name: portfolio-order-telegram-bot
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: python bot.py
+    healthCheckPath: /healthz
+    envVars:
+      - key: BOT_MODE
+        value: webhook
+      - key: BOT_TOKEN
+        sync: false
+      - key: ADMIN_ID
+        sync: false
+      - key: WEBHOOK_SECRET
+        generateValue: true
+      - key: OWNER_NAME
+        value: Ismingiz Familiyangiz
+      - key: OWNER_TITLE
+        value: Full Stack Developer | Telegram Bot Developer
+      - key: OWNER_BIO
+        value: Portfolio egasi haqida qisqacha ma'lumotni shu yerga yozing.
+      - key: OWNER_PHONE
+        value: +998 XX XXX XX XX
+      - key: OWNER_TELEGRAM
+        value: '@username'
+      - key: OWNER_EMAIL
+        value: ''
+      - key: PORTFOLIO_URL
+        value: ''
+      - key: PORTFOLIO_FILE_URL
+        value: ''
+      - key: CV_URL
+        value: ''
+      - key: PROJECTS_JSON
+        value: '[]' 
+      - key: DATABASE_PATH
+        value: portfolio_bot.db
