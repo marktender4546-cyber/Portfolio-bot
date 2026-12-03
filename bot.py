@@ -5,13 +5,6 @@ Render mode: BOT_MODE=webhook -> FastAPI + Telegram webhook
 """
 from __future__ import annotations
 
-import asyncio
-import csv
-import html
-import io
-import json
-import logging
-import os
 import re
 import secrets
 import sqlite3
