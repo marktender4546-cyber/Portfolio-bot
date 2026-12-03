@@ -5,6 +5,13 @@ Render mode: BOT_MODE=webhook -> FastAPI + Telegram webhook
 """
 from __future__ import annotations
 
+import os  # Required for Render/local environment variables.
+import asyncio
+import csv
+import html
+import io
+import json
+import logging
 import re
 import secrets
 import sqlite3
@@ -50,7 +57,14 @@ PUBLIC_URL = (os.getenv("PUBLIC_URL") or os.getenv("RENDER_EXTERNAL_URL") or "")
 WEBHOOK_SECRET_RAW = os.getenv("WEBHOOK_SECRET", "").strip()
 # Telegram accepts only letters, digits, underscore and hyphen in webhook secrets.
 WEBHOOK_SECRET = re.sub(r"[^A-Za-z0-9_-]", "", WEBHOOK_SECRET_RAW) or secrets.token_urlsafe(32)
-PORT = int(os.getenv("PORT", "10000"))
+try:
+    PORT = int(os.getenv("PORT", "10000"))
+except ValueError as exc:
+    raise RuntimeError("PORT noto'g'ri: raqamli port qiymatini kiriting.") from exc
+if not 1 <= PORT <= 65535:
+    raise RuntimeError("PORT 1 dan 65535 gacha bo'lgan qiymat bo'lishi kerak.")
+if BOT_MODE not in {"polling", "webhook"}:
+    raise RuntimeError("BOT_MODE faqat 'polling' yoki 'webhook' bo'lishi mumkin.")
 DB_PATH = os.getenv("DATABASE_PATH", "portfolio_bot.db").strip() or "portfolio_bot.db"
 
 OWNER_NAME = os.getenv("OWNER_NAME", "Ismingiz Familiyangiz").strip()
@@ -71,6 +85,8 @@ logging.basicConfig(
     level=os.getenv("LOG_LEVEL", "INFO").upper(),
 )
 logger = logging.getLogger("portfolio_bot")
+logger.info("Bot kodi yuklandi: %s", Path(__file__).resolve())
+logger.info("Ishlash rejimi: %s", BOT_MODE)
 
 # Edit PROJECTS below, or set PROJECTS_JSON in the environment.
 DEFAULT_PROJECTS: list[dict[str, str]] = [
@@ -1223,24 +1239,36 @@ application.add_error_handler(error_handler)
 # ---------------------------------------------------------------------------
 @asynccontextmanager
 async def lifespan(_: FastAPI):
-    await application.initialize()
-    await post_init(application)
-    await application.start()
+    # Check the public URL before starting PTB so a bad Render configuration
+    # cannot leave the Telegram application half-started.
     if not PUBLIC_URL:
-        raise RuntimeError("Webhook rejimi uchun RENDER_EXTERNAL_URL yoki PUBLIC_URL kerak.")
+        raise RuntimeError(
+            "Webhook rejimi uchun Render'da RENDER_EXTERNAL_URL avtomatik bo'lishi "
+            "kerak yoki PUBLIC_URL ni https://... ko'rinishida kiriting."
+        )
+
+    initialized = False
+    started = False
     webhook_url = f"{PUBLIC_URL}/telegram"
-    await application.bot.set_webhook(
-        url=webhook_url,
-        secret_token=WEBHOOK_SECRET,
-        allowed_updates=Update.ALL_TYPES,
-        drop_pending_updates=False,
-    )
-    logger.info("Webhook ishga tushdi: %s", webhook_url)
     try:
+        await application.initialize()
+        initialized = True
+        await post_init(application)
+        await application.start()
+        started = True
+        await application.bot.set_webhook(
+            url=webhook_url,
+            secret_token=WEBHOOK_SECRET,
+            allowed_updates=Update.ALL_TYPES,
+            drop_pending_updates=False,
+        )
+        logger.info("Webhook muvaffaqiyatli ishga tushdi: %s", webhook_url)
         yield
     finally:
-        await application.stop()
-        await application.shutdown()
+        if started:
+            await application.stop()
+        if initialized:
+            await application.shutdown()
 
 
 api = FastAPI(title="Portfolio Telegram Bot", lifespan=lifespan)
@@ -1274,7 +1302,9 @@ async def telegram_webhook(
 
 
 def main() -> None:
-    if BOT_MODE == "webhook" or bool(os.getenv("RENDER_EXTERNAL_URL")):
+    use_webhook = BOT_MODE == "webhook" or bool(os.getenv("RENDER_EXTERNAL_URL"))
+    if use_webhook:
+        logger.info("Render/webhook serveri ishga tushmoqda; PORT=%s", PORT)
         import uvicorn
 
         uvicorn.run(api, host="0.0.0.0", port=PORT, log_level="info")

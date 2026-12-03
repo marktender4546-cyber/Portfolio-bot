@@ -71,6 +71,18 @@ Bot polling rejimida ishlaydi. To'xtatish uchun CMD oynasida `Ctrl+C` bosing.
 5. `Apply` / `Deploy` ni bosing. `BOT_MODE=webhook` bo'lgani uchun Render'da webhook rejimi ishlaydi.
 6. Deploy tugagach, botga Telegram orqali `/start` yuboring.
 
+### Render'da `NameError: name 'os' is not defined` chiqsa
+
+Ushbu ZIP ichidagi `bot.py` faylida `import os` standart kutubxonalar qatorida mavjud. Shunday xato Render logida chiqayotgan bo'lsa, odatda Render GitHub'dagi eski yoki boshqa `bot.py` faylini ishga tushiryapti. Tuzatish:
+
+1. ZIP'ni oching va ichidagi `portfolio_order_bot` papkasiga kiring.
+2. Shu papkadagi **barcha loyiha fayllarini** GitHub repository'ning asosiy (root) papkasiga yuklang, eski `bot.py` ustidan yozing.
+3. GitHub'da `bot.py` faylini ochib, yuqori qismida `import os` borligini tekshiring.
+4. Render → Events/Deploys bo'limida eng so'nggi Git commit deploy qilinganini tekshiring. Zarur bo'lsa `Manual Deploy` → `Deploy latest commit` ni bosing.
+5. Start Command `python bot.py`, Build Command `pip install -r requirements.txt` ekanini tekshiring.
+
+Yangi versiya ishga tushganda Render logida `Bot kodi yuklandi: .../bot.py` qatori ko'rinadi. Bu log qaysi fayl ishlayotganini aniqlashga yordam beradi.
+
 Agar Blueprint ishlatmasdan qo'lda Web Service ochsangiz:
 - Build Command: `pip install -r requirements.txt`
 - Start Command: `python bot.py`
